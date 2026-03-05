@@ -1,0 +1,97 @@
+ <!DOCTYPE html>
+    <html>
+    <head>
+        <title>Neo4j Graph Visualization</title>
+        <script type="text/javascript" src="https://unpkg.com/vis-network/standalone/umd/vis-network.min.js"></script>
+        <style type="text/css">
+            body { font-family: sans-serif; margin: 0; padding: 0; overflow: hidden; }
+            #mynetwork { width: 100vw; height: 100vh; background-color: #1a1a1a; }
+            #title-box {
+                position: absolute; top: 10px; left: 10px;
+                background: rgba(255, 255, 255, 0.9); padding: 15px;
+                border-radius: 8px; z-index: 10; box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+            }
+            /* NEW: A panel to show properties when clicked */
+            #details-panel {
+                position: absolute; top: 10px; right: 10px;
+                background: rgba(255, 255, 255, 0.9); padding: 15px;
+                border-radius: 8px; width: 250px; display: none; 
+                box-shadow: 0 4px 6px rgba(0,0,0,0.3); z-index: 10;
+            }
+        </style>
+    </head>
+    <body>
+        <div id="title-box">
+            <h2>🎬 Movie Graph API</h2>
+            <p>Drag nodes and <b>click the arrows</b>!</p>
+        </div>
+        
+        <div id="details-panel">
+            <h3 style="margin-top: 0;">Selection Details</h3>
+            <div id="details-content"></div>
+        </div>
+        
+        <div id="mynetwork"></div>
+
+        <script type="text/javascript">
+            fetch('/graph-data')
+                .then(response => response.json())
+                .then(data => {
+                    var container = document.getElementById('mynetwork');
+                    
+                    var graphData = {
+                        nodes: new vis.DataSet(data.nodes),
+                        edges: new vis.DataSet(data.edges)
+                    };
+                    
+                    var options = {
+                        nodes: { shape: 'dot', size: 25, font: { size: 14, color: '#ffffff' }, borderWidth: 2 },
+                        edges: { arrows: 'to', font: { size: 10, align: 'middle', color: '#aaaaaa' }, color: { color: '#666666', highlight: '#ffffff' }, smooth: { type: 'continuous' } },
+                        physics: { barnesHut: { gravitationalConstant: -3000, springLength: 150 } },
+                        interaction: { hover: true }
+                    };
+                    
+                    var network = new vis.Network(container, graphData, options);
+
+                    // NEW: Click Event Listener
+                    network.on("click", function (params) {
+                        var panel = document.getElementById('details-panel');
+                        var content = document.getElementById('details-content');
+                        
+                        // Check if an Edge (arrow) was clicked, but NOT a Node
+                        if (params.edges.length > 0 && params.nodes.length === 0) {
+                            var edgeId = params.edges[0];
+                            var edge = graphData.edges.get(edgeId); // Fetch the exact arrow data
+                            
+                            var html = "<b>Relationship:</b> " + edge.label + "<br/><br/>";
+                            
+                            // Loop through the properties (like {"score": 5}) and display them
+                            if (edge.props && Object.keys(edge.props).length > 0) {
+                                html += "<b>Properties:</b><ul>";
+                                for (const [key, value] of Object.entries(edge.props)) {
+                                    html += "<li><b>" + key + ":</b> " + value + "</li>";
+                                }
+                                html += "</ul>";
+                            } else {
+                                html += "<i>No extra properties.</i>";
+                            }
+                            
+                            content.innerHTML = html;
+                            panel.style.display = 'block';
+                            
+                        // Check if a Node (circle) was clicked
+                        } else if (params.nodes.length > 0) {
+                            var nodeId = params.nodes[0];
+                            var node = graphData.nodes.get(nodeId);
+                            content.innerHTML = "<b>Node:</b> " + node.label + "<br/><b>Type:</b> " + node.group;
+                            panel.style.display = 'block';
+                            
+                        // If they clicked empty space, hide the panel
+                        } else {
+                            panel.style.display = 'none';
+                        }
+                    });
+                });
+        </script>
+    </body>
+    </html>
